@@ -178,18 +178,6 @@ def _make_result(
     }
 
 
-def _poly_formula(degree: int) -> str:
-    parts = []
-    for i in range(degree + 1):
-        if i == 0:
-            parts.append("a0")
-        elif i == 1:
-            parts.append("a1*x")
-        else:
-            parts.append(f"a{i}*x^{i}")
-    return "y = " + " + ".join(parts)
-
-
 def _poly_predict(coeffs: Tuple[float, ...], xs: Sequence[float]) -> List[float]:
     return [sum(c * (x ** i) for i, c in enumerate(coeffs)) for x in xs]
 

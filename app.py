@@ -52,14 +52,17 @@ def _normalize_decimal_commas(df: pd.DataFrame) -> pd.DataFrame:
 
 st.set_page_config(page_title="МНК-аппроксимация", layout="wide")
 st.title("Аппроксимация методом наименьших квадратов")
-
+default_df = pd.DataFrame({
+    "x": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+    "y": ["1.2", "1.8", "2.7", "4.1", "6.1", "9.1", "13.6", "20.3", "30.4", "45.5"]
+})
 with st.sidebar:
     st.header("Ввод данных")
     mode = st.radio("Источник", ["GUI", "CSV"], horizontal=True)
 
     if mode == "GUI":
         n = st.number_input("Точек", min_value=8, max_value=12, value=8, step=1)
-        default_df = pd.DataFrame({"x": [""] * int(n), "y": [""] * int(n)})
+        # default_df = pd.DataFrame({"x": ["1"] * int(n), "y": [""] * int(n)})
         data = st.data_editor(
             default_df,
             use_container_width=True,
