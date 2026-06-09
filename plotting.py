@@ -5,8 +5,6 @@ from typing import List, Sequence
 
 import matplotlib.pyplot as plt
 
-from methods import FitResult
-
 
 def _grid(xs: Sequence[float], name: str) -> List[float]:
     x_min = min(xs)
@@ -23,26 +21,32 @@ def _grid(xs: Sequence[float], name: str) -> List[float]:
     return [left + i * (right - left) / 600 for i in range(601)]
 
 
-def _curve(best: FitResult, grid: Sequence[float]) -> List[float]:
-    c = best.coefficients or {}
+def _curve(result: dict, grid: Sequence[float]) -> List[float]:
+    coeffs = result.get("coefficients") or {}
+    name = result.get("name")
 
-    if best.name == "Линейная":
-        return [c["a"] * x + c["b"] for x in grid]
-    if best.name == "Полином 2-й степени":
-        return [c["a0"] + c["a1"] * x + c["a2"] * x * x for x in grid]
-    if best.name == "Полином 3-й степени":
+    if name == "Линейная":
+        return [coeffs["a"] * x + coeffs["b"] for x in grid]
+    if name == "Полином 2-й степени":
+        return [coeffs["a0"] + coeffs["a1"] * x + coeffs["a2"] * x * x for x in grid]
+    if name == "Полином 3-й степени":
         return [
-            c["a0"] + c["a1"] * x + c["a2"] * x * x + c["a3"] * x * x * x
+            coeffs["a0"]
+            + coeffs["a1"] * x
+            + coeffs["a2"] * x * x
+            + coeffs["a3"] * x * x * x
             for x in grid
         ]
-    if best.name == "Экспоненциальная":
-        return [c["a"] * math.exp(c["b"] * x) for x in grid]
-    if best.name == "Логарифмическая":
-        return [c["a"] * math.log(x) + c["b"] for x in grid]
-    return [c["a"] * (x ** c["b"]) for x in grid]
+    if name == "Экспоненциальная":
+        return [coeffs["a"] * math.exp(coeffs["b"] * x) for x in grid]
+    if name == "Логарифмическая":
+        return [coeffs["a"] * math.log(x) + coeffs["b"] for x in grid]
+    return [coeffs["a"] * (x ** coeffs["b"]) for x in grid]
 
 
-def _axis_limits_from_points(xs: Sequence[float], ys: Sequence[float]) -> tuple[tuple[float, float], tuple[float, float]]:
+def _axis_limits_from_points(
+    xs: Sequence[float], ys: Sequence[float]
+) -> tuple[tuple[float, float], tuple[float, float]]:
     x_min = min(xs)
     x_max = max(xs)
     y_min = min(ys)
@@ -60,7 +64,7 @@ def _axis_limits_from_points(xs: Sequence[float], ys: Sequence[float]) -> tuple[
 def create_all_fits_figure(
     xs: Sequence[float],
     ys: Sequence[float],
-    results: Sequence[FitResult],
+    results: Sequence[dict],
     best_name: str | None = None,
 ):
     fig, ax = plt.subplots(figsize=(12, 7))
@@ -86,21 +90,22 @@ def create_all_fits_figure(
     }
 
     for r in results:
-        if not r.valid or not r.coefficients:
+        if not r.get("valid") or not r.get("coefficients"):
             continue
 
-        grid = _grid(xs, r.name)
+        name = r.get("name", "")
+        grid = _grid(xs, name)
         curve = _curve(r, grid)
 
-        is_best = r.name == best_name
+        is_best = name == best_name
         ax.plot(
             grid,
             curve,
-            color="#e74c3c" if is_best else colors.get(r.name, "gray"),
+            color="#e74c3c" if is_best else colors.get(name, "gray"),
             linewidth=3.0 if is_best else 2.0,
             alpha=1.0 if is_best else 0.60,
             zorder=8 if is_best else 2,
-            label=r.name,
+            label=name,
         )
 
     (x_left, x_right), (y_bottom, y_top) = _axis_limits_from_points(xs, ys)

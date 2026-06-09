@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import io
-
 import pandas as pd
 import streamlit as st
+from math import sqrt
 
-from methods import best_fit, build_all_fits, validate_points
+from methods import best_fit, build_all_fits, coeff_columns, validate_points
 from plotting import create_all_fits_figure
 
 
@@ -19,37 +18,43 @@ MODELS = [
 ]
 
 
-def _best_formula_latex(best) -> str:
-    coeffs = best.coefficients or {}
-
-    if best.name == "Линейная":
-        return rf"y = {coeffs['a']:.3f}x + {coeffs['b']:.3f}"
-    if best.name == "Полином 2-й степени":
-        return rf"y = {coeffs['a0']:.3f} + {coeffs['a1']:.3f}x + {coeffs['a2']:.3f}x^2"
-    if best.name == "Полином 3-й степени":
-        return rf"y = {coeffs['a0']:.3f} + {coeffs['a1']:.3f}x + {coeffs['a2']:.3f}x^2 + {coeffs['a3']:.3f}x^3"
-    if best.name == "Экспоненциальная":
-        return rf"y = {coeffs['a']:.3f}e^{{{coeffs['b']:.3f}x}}"
-    if best.name == "Логарифмическая":
-        return rf"y = {coeffs['a']:.3f}\ln(x) + {coeffs['b']:.3f}"
-    return rf"y = {coeffs['a']:.3f}x^{{{coeffs['b']:.3f}}}"
-    return "y = a x + b"
-
-
-def _coeff_columns(coeffs: dict | None) -> dict:
-    values = []
-    if coeffs:
-        values = [f"{v:.3f}" for v in coeffs.values()]
-    values += ["-"] * (4 - len(values))
-    return {"a": values[0], "b": values[1], "c": values[2], "d": values[3]}
-
-
-def _rounded_df(df: pd.DataFrame) -> pd.DataFrame:
-    return df.round(3)
-
-
 def _table_height(rows: int) -> int:
     return 35 * rows + 38
+
+
+def _fmt(value: float) -> str:
+    return f"{value:.3f}"
+
+
+def _formula_latex(result: dict) -> str:
+    c = result["coefficients"] or {}
+    name = result["name"]
+
+    if name == "Линейная":
+        return rf"y = {_fmt(c['a'])}x + {_fmt(c['b'])}"
+    if name == "Полином 2-й степени":
+        return rf"y = {_fmt(c['a0'])} + {_fmt(c['a1'])}x + {_fmt(c['a2'])}x^2"
+    if name == "Полином 3-й степени":
+        return rf"y = {_fmt(c['a0'])} + {_fmt(c['a1'])}x + {_fmt(c['a2'])}x^2 + {_fmt(c['a3'])}x^3"
+    if name == "Экспоненциальная":
+        return rf"y = {_fmt(c['a'])}e^{{{_fmt(c['b'])}x}}"
+    if name == "Логарифмическая":
+        return rf"y = {_fmt(c['a'])}\ln(x) + {_fmt(c['b'])}"
+    return rf"y = {_fmt(c['a'])}x^{{{_fmt(c['b'])}}}"
+
+
+def _pearson(xs: list[float], ys: list[float]) -> float:
+    n = len(xs)
+    sx = sum(xs)
+    sy = sum(ys)
+    sxx = sum(x * x for x in xs)
+    syy = sum(y * y for y in ys)
+    sxy = sum(x * y for x, y in zip(xs, ys))
+
+    den = sqrt((n * sxx - sx * sx) * (n * syy - sy * sy))
+    if abs(den) < 1e-12:
+        raise ValueError("Коэффициент корреляции Пирсона не определён.")
+    return (n * sxy - sx * sy) / den
 
 
 st.set_page_config(page_title="МНК-аппроксимация", layout="wide")
@@ -69,7 +74,7 @@ with st.sidebar:
     if mode == "GUI":
         n = st.number_input("Точек", min_value=8, max_value=12, value=8, step=1)
         data = st.data_editor(
-            pd.DataFrame({"x": [0.0] * int(n), "y": [0.0] * int(n)}),
+            default_df,
             use_container_width=True,
             hide_index=True,
             num_rows="fixed",
@@ -83,9 +88,7 @@ with st.sidebar:
 
     st.markdown("### Графики")
     selected_models = [
-        name
-        for name in MODELS
-        if st.checkbox(name, value=True, key=f"plot_{name}")
+        name for name in MODELS if st.checkbox(name, value=True, key=f"plot_{name}")
     ]
 
     run = st.button("Рассчитать", use_container_width=True)
@@ -102,28 +105,26 @@ if run:
 
         results = build_all_fits(xs, ys)
         best = best_fit(results)
-        linear_result = next((r for r in results if r.name == "Линейная"), None)
+
+        pearson_value = f"{_pearson(xs, ys):.3f}"
 
         st.subheader("Результат")
-        st.latex(_best_formula_latex(best))
+        st.latex(_formula_latex(best))
 
-        top1, top2, top3 = st.columns([1.0, 1.0, 1.0])
-
+        top1, top2, top3 = st.columns(3)
         with top1:
-            st.metric("SSE (S)", f"{best.sse:.3f}")
-
+            st.metric("SSE (S)", f"{best['sse']:.3f}")
         with top2:
-            st.metric("MSE (δ)", f"{best.mse:.3f}")
-
+            st.metric("MSE (δ)", f"{best['mse']:.3f}")
         with top3:
-            st.metric("R²", f"{best.r2:.3f}")
+            st.metric("R²", f"{best['r2']:.3f}")
 
-        st.info(best.message)
+        st.info(best["message"])
 
         st.subheader("Графики всех функций")
-        filtered_results = [r for r in results if r.name in selected_models]
+        filtered_results = [r for r in results if r["name"] in selected_models]
         if filtered_results:
-            fig = create_all_fits_figure(xs, ys, filtered_results, best_name=best.name)
+            fig = create_all_fits_figure(xs, ys, filtered_results, best_name=best["name"])
             st.pyplot(fig, use_container_width=True)
         else:
             st.warning("Не выбрано ни одной функции для отображения.")
@@ -136,11 +137,10 @@ if run:
                 {
                     "x": xs,
                     "y": ys,
-                    "φ(x)": best.phi,
-                    "eps": best.eps,
+                    "φ(x)": best["phi"],
+                    "eps": best["eps"],
                 }
-            )
-            detail = _rounded_df(detail)
+            ).round(3)
             st.dataframe(
                 detail,
                 hide_index=True,
@@ -150,28 +150,24 @@ if run:
 
         with col_right:
             st.subheader("Таблица результатов всех моделей")
-            summary_rows = []
+            rows = []
             for r in results:
-                coeffs = _coeff_columns(r.coefficients)
-                pearson_value = "-"
-                if r.name == "Линейная" and linear_result and linear_result.pearson_r is not None:
-                    pearson_value = f"{linear_result.pearson_r:.3f}"
-
-                summary_rows.append(
+                coeffs = coeff_columns(r["coefficients"])
+                rows.append(
                     {
-                        "модель": r.name,
-                        "SSE (S)": None if r.sse is None else round(r.sse, 3),
-                        "MSE (δ)": None if r.mse is None else round(r.mse, 3),
-                        "R²": None if r.r2 is None else round(r.r2, 3),
+                        "модель": r["name"],
+                        "SSE (S)": None if r["sse"] is None else round(r["sse"], 3),
+                        "MSE (δ)": None if r["mse"] is None else round(r["mse"], 3),
+                        "R²": None if r["r2"] is None else round(r["r2"], 4),
                         "a": coeffs["a"],
                         "b": coeffs["b"],
                         "c": coeffs["c"],
                         "d": coeffs["d"],
-                        "r": pearson_value,
+                        "r": pearson_value if r["name"] == "Линейная" else "-",
                     }
                 )
 
-            summary = pd.DataFrame(summary_rows)
+            summary = pd.DataFrame(rows)
             st.dataframe(
                 summary,
                 hide_index=True,
