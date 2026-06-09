@@ -53,8 +53,7 @@ def _table_height(rows: int) -> int:
 
 
 st.set_page_config(page_title="МНК-аппроксимация", layout="wide")
-st.title("Аппроксимация функции методом наименьших квадратов")
-st.subheader("Никифоров Антон, P3215")
+st.title("Аппроксимация методом наименьших квадратов")
 
 with st.sidebar:
     st.header("Ввод данных")
@@ -74,7 +73,7 @@ with st.sidebar:
             use_container_width=True,
             hide_index=True,
             num_rows="fixed",
-            height=220,
+            height='content',
         )
     else:
         uploaded = st.file_uploader("CSV с колонками x,y", type=["csv"])
