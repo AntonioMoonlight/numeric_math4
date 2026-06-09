@@ -57,15 +57,9 @@ with st.sidebar:
     st.header("Ввод данных")
     mode = st.radio("Источник", ["GUI", "CSV"], horizontal=True)
 
-    default_df = pd.DataFrame(
-        {
-            "x": [1, 2, 3, 4, 5, 6, 7, 8],
-            "y": [2.1, 2.9, 3.8, 5.2, 5.9, 7.1, 7.8, 9.2],
-        }
-    )
-
     if mode == "GUI":
         n = st.number_input("Точек", min_value=8, max_value=12, value=8, step=1)
+        default_df = pd.DataFrame({"x": [""] * int(n), "y": [""] * int(n)})
         data = st.data_editor(
             default_df,
             use_container_width=True,
@@ -73,9 +67,9 @@ with st.sidebar:
             num_rows="fixed",
             height='content',
         )
+        
     else:
         uploaded = st.file_uploader("CSV с колонками x,y", type=["csv"])
-        data = default_df.copy()
         if uploaded is not None:
             data = pd.read_csv(uploaded)
 
