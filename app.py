@@ -42,19 +42,12 @@ def _formula_latex(result: dict) -> str:
         return rf"y = {_fmt(c['a'])}\ln(x) + {_fmt(c['b'])}"
     return rf"y = {_fmt(c['a'])}x^{{{_fmt(c['b'])}}}"
 
-
-def _pearson(xs: list[float], ys: list[float]) -> float:
-    n = len(xs)
-    sx = sum(xs)
-    sy = sum(ys)
-    sxx = sum(x * x for x in xs)
-    syy = sum(y * y for y in ys)
-    sxy = sum(x * y for x, y in zip(xs, ys))
-
-    den = sqrt((n * sxx - sx * sx) * (n * syy - sy * sy))
-    if abs(den) < 1e-12:
-        raise ValueError("Коэффициент корреляции Пирсона не определён.")
-    return (n * sxy - sx * sy) / den
+def _normalize_decimal_commas(df: pd.DataFrame) -> pd.DataFrame:
+    for col in ("x", "y"):
+        if col in df.columns:
+            df[col] = df[col].astype(str).str.replace(",", ".", regex=False)
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df
 
 
 st.set_page_config(page_title="МНК-аппроксимация", layout="wide")
@@ -99,14 +92,13 @@ if run:
             raise ValueError("Нужны столбцы x и y.")
 
         data = data[["x", "y"]].dropna()
+        data = _normalize_decimal_commas(data).dropna()
         xs = [float(v) for v in data["x"].tolist()]
         ys = [float(v) for v in data["y"].tolist()]
         validate_points(xs, ys)
 
         results = build_all_fits(xs, ys)
         best = best_fit(results)
-
-        pearson_value = f"{_pearson(xs, ys):.3f}"
 
         st.subheader("Результат")
         st.latex(_formula_latex(best))
@@ -163,7 +155,7 @@ if run:
                         "b": coeffs["b"],
                         "c": coeffs["c"],
                         "d": coeffs["d"],
-                        "r": pearson_value if r["name"] == "Линейная" else "-",
+                        "r": round(r["pearson_r"], 3) if r["name"] == "Линейная" else "-",
                     }
                 )
 

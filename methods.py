@@ -209,7 +209,7 @@ def build_all_fits(xs: Sequence[float], ys: Sequence[float]) -> List[Dict[str, o
                 xs,
                 ys,
                 phi,
-                pearson_r=None,
+                pearson_r=pearson_correlation(xs, ys),
             )
         )
     except Exception:
