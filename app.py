@@ -146,7 +146,7 @@ if run:
                     {
                         "модель": r["name"],
                         "SSE (S)": None if r["sse"] is None else round(r["sse"], 3),
-                        "MSE (δ)": None if r["mse"] is None else round(r["mse"], 3),
+                        "MSE (δ)": None if r["mse"] is None else round(r["mse"], 5),
                         "R²": None if r["r2"] is None else round(r["r2"], 4),
                         "a": coeffs["a"],
                         "b": coeffs["b"],
